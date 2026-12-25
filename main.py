@@ -1,4 +1,3 @@
-import base64
 from datetime import datetime, timedelta, timezone
 import html
 import json
@@ -7,17 +6,6 @@ import random
 import re
 from gtts import gTTS
 from openai import OpenAI
-from sendgrid import SendGridAPIClient
-from sendgrid.helpers.mail import (
-    Attachment,
-    ClickTracking,
-    Disposition,
-    FileContent,
-    FileName,
-    FileType,
-    Mail,
-    TrackingSettings,
-)
 
 # 1. OpenAI クライアント初期化
 client = OpenAI(api_key=os.environ.get('OPENAI_API_KEY'))
@@ -546,44 +534,4 @@ html_content = f"""<!DOCTYPE html>
 with open('public/index.html', 'w', encoding='utf-8') as f:
   f.write(html_content)
 
-email_body = f"""本日のシャドーイング教材が更新されました！
-
-標準アメリカ英語と{selected_country}アクセントの聴き比べプレイヤー、リンキング特化型ディクテーション（自動判定機能付き）を搭載した専用Webページが開きます。
-
-👉 今日の学習ページを開く:
-{page_url}
-
----
-【メール版テキスト】
-{generated_text}
-"""
-
-message = Mail(
-    from_email=os.environ.get('FROM_EMAIL'),
-    to_emails=os.environ.get('TO_EMAIL'),
-    subject=(
-        f'【Daily Shadowing】標準アメリカ英語 ＆ {selected_country}アクセント'
-    ),
-    plain_text_content=email_body,
-)
-
-tracking_settings = TrackingSettings()
-tracking_settings.click_tracking = ClickTracking(
-    enable=False, enable_text=False
-)
-message.tracking_settings = tracking_settings
-
-with open(f'public/{audio_us_filename}', 'rb') as f:
-  data = f.read()
-
-message.attachment = Attachment(
-    FileContent(base64.b64encode(data).decode()),
-    FileName('shadowing_pitch.mp3'),
-    FileType('audio/mpeg'),
-    Disposition('attachment'),
-)
-
-sg = SendGridAPIClient(os.environ.get('SENDGRID_API_KEY'))
-sg.send(message)
-
-print('Webサイト生成＆メール送信が完了しました！')
+print('Webサイト生成が完了しました！')
