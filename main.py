@@ -48,6 +48,7 @@ prompt = f"""あなたは科学技術スタートアップの創業コンサル�
 7. スラッシュリーディング・強音表示テキスト: 全文について意味の区切りごとに / を挟み、強く発音する単語を <b>単語</b> タグで囲む。
 8. 日本語訳: ピッチ全文（pitch_script）に対応する自然で読みやすい日本語訳を必ず作成してください。
 9. 4択クイズ（3問）: ピッチ内容の把握度を確認する英語の4択問題を正確に3問作成。各問題には選択肢4つ（A, B, C, D）、正解の記号（A/B/C/D）、日本語の簡潔な解説を含める。
+HTMLタグ（<b>など）は key_sentences と slash_script だけに使用し、それ以外の項目はプレーンテキストにしてください。
 10. リンキング穴埋め問題（3問）: ピッチ本文の中から、音が繋がる「リンキング現象（連結・脱落）」が起きて聞き取りづらいフレーズ（2〜3語）を3箇所抽出。元の英文（full_sentence）、正解フレーズ(answer)、日本語の発音変化解説(explanation)を含めること（カタカナヒントは不要）。
 
 必ず以下のJSONキー構造を守って出力してください：
@@ -84,6 +85,20 @@ except Exception:
     data = json.loads(clean_json)
   except Exception:
     data = {}
+
+# 強音表示用の2項目以外では、モデルが混入させた太字タグを除去する。
+def remove_bold_tags(value):
+  if isinstance(value, str):
+    return re.sub(r'(?:<\s*/?\s*(?:b|strong)\s*>|&lt;\s*/?\s*(?:b|strong)\s*&gt;)', '', value, flags=re.IGNORECASE)
+  if isinstance(value, list):
+    return [remove_bold_tags(item) for item in value]
+  if isinstance(value, dict):
+    return {key: remove_bold_tags(item) for key, item in value.items()}
+  return value
+
+for field in data:
+  if field not in ('key_sentences', 'slash_script'):
+    data[field] = remove_bold_tags(data[field])
 
 pitch_script = (
     data.get('pitch_script', '').strip()
