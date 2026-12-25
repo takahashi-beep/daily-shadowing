@@ -97,12 +97,12 @@
 
   <div class="player-box">
     <div class="player-label"><span class="badge-us">US</span> 1. 標準アメリカ英語</div>
-    <audio id="player-us" controls src="audio_us_2026-12-25.mp3?v=1798191065" onplay="pauseOther(this)"></audio>
+    <audio id="player-us" controls src="audio_us_2026-12-25.mp3?v=1798191073" onplay="pauseOther(this)"></audio>
   </div>
 
   <div class="player-box">
     <div class="player-label"><span class="badge-accent">シンガポール</span> 2. シンガポールアクセント</div>
-    <audio id="player-accent" controls src="audio_accent_2026-12-25.mp3?v=1798191065" onplay="pauseOther(this)"></audio>
+    <audio id="player-accent" controls src="audio_accent_2026-12-25.mp3?v=1798191073" onplay="pauseOther(this)"></audio>
   </div>
 </div>
 
@@ -191,7 +191,7 @@ No vocabulary generated.
     if (playerUs) playerUs.pause();
     if (playerAccent) playerAccent.pause();
     
-    currentAudio.src = file + '?v=1798191065';
+    currentAudio.src = file + '?v=1798191073';
     currentAudio.playbackRate = currentSpeed;
     currentAudio.play();
   }
