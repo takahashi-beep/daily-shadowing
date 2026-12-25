@@ -5,6 +5,11 @@ on:
     # UTC 22:00 = 日本時間(JST) 朝7:00
     - cron: '0 22 * * *'
   workflow_dispatch:
+    inputs:
+      repair_audio:
+        description: "Regenerate audio for the current published lesson without changing it"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -26,6 +31,7 @@ jobs:
           pip install -r requirements.txt
 
       - name: スクリプト実行＆HTML生成
+        if: ${{ !inputs.repair_audio }}
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY }}
@@ -33,6 +39,56 @@ jobs:
           TO_EMAIL: ${{ secrets.TO_EMAIL }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: python main.py
+
+      - name: 既存教材を取得（音声修復のみ）
+        if: ${{ inputs.repair_audio }}
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: previous-lesson
+          persist-credentials: false
+
+      - name: タグのない原稿で音声を再生成
+        if: ${{ inputs.repair_audio }}
+        run: |
+          python - <<'PY'
+          import html, json, re, time, shutil
+          from pathlib import Path
+          from gtts import gTTS
+          public = Path('public')
+          shutil.copytree('previous-lesson', public, ignore=shutil.ignore_patterns('.git'))
+          page = public / 'index.html'
+          source = page.read_text(encoding='utf-8')
+          def plain(value):
+              return re.sub(r'<[^>]+>', '', html.unescape(value)).strip()
+          def extract(pattern):
+              match = re.search(pattern, source, re.S)
+              if not match:
+                  raise ValueError('Published lesson format not recognized: ' + pattern)
+              return match.group(1)
+          date = extract(r'<title>Daily Shadowing App \((\d{4}-\d{2}-\d{2})\)</title>')
+          pitch = plain(extract(r'<div class="script-text">(.*?)</div>'))
+          key = plain(extract(r'<div class="key-text-content">(.*?)</div>')).replace('/', '')
+          country = extract(r'<span class="badge-accent">(.*?)</span>')
+          tld = {'インド':'co.in','シンガポール':'com.sg','フィリピン':'com.ph','英国':'co.uk','オーストラリア':'com.au'}[country]
+          sentences = json.loads(extract(r'const sentenceList = ([^\n]+);'))
+          linking = json.loads(extract(r'const linkingData = ([^\n]+);'))
+          def make(text, filename, accent='com'):
+              text = plain(text)
+              assert text and not re.search(r'<[^>]+>', text)
+              gTTS(text=text, lang='en', tld=accent).save(str(public / filename))
+          make(pitch, f'audio_us_{date}.mp3')
+          make(pitch, f'audio_accent_{date}.mp3', tld)
+          shutil.copyfile(public / f'audio_us_{date}.mp3', public / 'audio.mp3')
+          make(key, f'key_{date}.mp3')
+          for i, item in enumerate(linking):
+              make(item['full_sentence'], f'link_{i}_{date}.mp3')
+          for i, sentence in enumerate(sentences):
+              make(sentence, f'st_{i}_{date}.mp3')
+          source = re.sub(r'\?v=\d+', '?v=' + str(int(time.time())), source)
+          page.write_text(source, encoding='utf-8')
+          print('Repaired all audio for', date, country)
+          PY
 
       - name: Webサイト(GitHub Pages)へ自動デプロイ
         uses: peaceiris/actions-gh-pages@v3
